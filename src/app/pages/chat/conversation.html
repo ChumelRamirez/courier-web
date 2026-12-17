@@ -1,0 +1,80 @@
+@let room = store.activeRoom();
+<header class="pane-header">
+  @if (showBack()) {
+    <a class="icon-btn" routerLink="/" aria-label="Back to rooms">‹</a>
+  }
+  <div class="title">
+    <h2>{{ room?.is_private ? '🔒' : '#' }} {{ room?.name }}</h2>
+    <span class="muted small">{{ members() }} {{ members() === 1 ? 'member' : 'members' }}</span>
+  </div>
+</header>
+
+<div class="messages" #scroller (scroll)="onScroll()">
+  @if (store.activeHasMore()) {
+    <button class="link older" (click)="older()" [disabled]="loadingOlder()">
+      {{ loadingOlder() ? 'Loading…' : 'Load older messages' }}
+    </button>
+  }
+  @if (store.loadingRoom()) {
+    <p class="muted center">Loading messages…</p>
+  } @else if (rows().length === 0) {
+    <p class="muted center">No messages yet. Say hello 👋</p>
+  }
+  <ol>
+    @for (row of rows(); track row.msg.client_msg_id || row.msg.id) {
+      @if (row.day) {
+        <li class="day">
+          <span>{{ row.msg.created_at | date: 'EEEE, MMM d' }}</span>
+        </li>
+      }
+      <li
+        class="msg"
+        [class.mine]="row.mine"
+        [class.grouped]="row.grouped"
+        [class.pending]="row.msg.status === 'pending'"
+        [class.failed]="row.msg.status === 'failed'"
+      >
+        @if (!row.grouped) {
+          <div class="meta">
+            <strong>{{ row.mine ? 'You' : store.displayName(row.msg.sender_id) }}</strong>
+            <time [attr.datetime]="row.msg.created_at">{{
+              row.msg.created_at | date: 'shortTime'
+            }}</time>
+          </div>
+        }
+        <!-- One line on purpose: whitespace between the parts would show in the text. -->
+        <!-- prettier-ignore -->
+        <div class="bubble">@for (p of row.parts; track $index) {@if (p.mention) {<span class="mention">{{ p.text }}</span>} @else {<span>{{ p.text }}</span>}}</div>
+        @if (row.msg.status === 'pending') {
+          <div class="state">Sending…</div>
+        } @else if (row.msg.status === 'failed') {
+          <div class="state">
+            ⚠ {{ row.msg.error }} ·
+            <button class="link" (click)="store.retry(row.msg)">Retry</button> ·
+            <button class="link" (click)="store.discard(row.msg)">Discard</button>
+          </div>
+        }
+      </li>
+    }
+  </ol>
+</div>
+
+@if (unseen() > 0) {
+  <button class="jump" (click)="jumpToLatest()">
+    ↓ {{ unseen() }} new {{ unseen() === 1 ? 'message' : 'messages' }}
+  </button>
+}
+
+<form class="composer" (ngSubmit)="submit()">
+  <textarea
+    #composer
+    name="draft"
+    rows="1"
+    [(ngModel)]="draft"
+    (keydown)="onKeydown($event)"
+    [placeholder]="'Message ' + (room?.is_private ? '' : '#') + (room?.name ?? '')"
+    aria-label="Message"
+    maxlength="4000"
+  ></textarea>
+  <button class="primary" type="submit" [disabled]="!draft.trim()" aria-label="Send">Send</button>
+</form>

@@ -1,0 +1,55 @@
+# Rendered at container start by the nginx image: ${VARS} are replaced with
+# environment variables, so the same image works in Compose and Kubernetes.
+map $http_upgrade $connection_upgrade {
+    default upgrade;
+    ''      close;
+}
+
+server {
+    listen 8080;
+    root /usr/share/nginx/html;
+
+    # Keep the browser's Host so the gateway's same-origin WebSocket check
+    # passes without extra WS_ORIGIN_PATTERNS.
+    proxy_set_header Host $http_host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    location /api/ {
+        proxy_pass ${GATEWAY_URL};
+    }
+
+    # Long-lived WebSocket: upgrade the connection and don't time out idle
+    # sockets (the client pings every 25 s).
+    location = /ws {
+        proxy_pass ${GATEWAY_URL};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+        proxy_send_timeout 1h;
+        proxy_buffering off;
+    }
+
+    location = /healthz {
+        access_log off;
+        default_type text/plain;
+        return 200 "ok\n";
+    }
+
+    # Angular handles routing in the browser: send unknown paths to index.html,
+    # and never cache it so a new deploy is picked up on the next load.
+    location / {
+        add_header Cache-Control "no-cache";
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Hashed bundles never change, so browsers may cache them for a year.
+    location ~* \.(js|css|woff2?)$ {
+        expires 1y;
+        add_header Cache-Control "public, immutable";
+    }
+
+    gzip on;
+    gzip_types text/css application/javascript application/json image/svg+xml;
+}

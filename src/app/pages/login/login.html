@@ -1,0 +1,47 @@
+<main class="auth">
+  <form class="card auth-card" (ngSubmit)="submit()" #f="ngForm">
+    <div class="brand">
+      <img src="favicon.svg" alt="" width="40" height="40" />
+      <h1>Courier</h1>
+    </div>
+    <p class="muted">
+      {{ mode() === 'login' ? 'Sign in to keep chatting.' : 'Create an account.' }}
+    </p>
+
+    <label>
+      {{ mode() === 'login' ? 'Username or email' : 'Username' }}
+      <input name="login" [(ngModel)]="login" required autocomplete="username" autofocus />
+    </label>
+    @if (mode() === 'register') {
+      <label>
+        Email
+        <input name="email" type="email" [(ngModel)]="email" required autocomplete="email" />
+      </label>
+      <label>
+        Display name <span class="muted">(optional)</span>
+        <input name="displayName" [(ngModel)]="displayName" autocomplete="name" />
+      </label>
+    }
+    <label>
+      Password
+      <input
+        name="password"
+        type="password"
+        [(ngModel)]="password"
+        required
+        [minlength]="mode() === 'register' ? 8 : 1"
+        [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+      />
+    </label>
+
+    @if (error()) {
+      <p class="error" role="alert">{{ error() }}</p>
+    }
+    <button class="primary" type="submit" [disabled]="busy() || f.invalid">
+      {{ busy() ? 'Please wait…' : mode() === 'login' ? 'Sign in' : 'Create account' }}
+    </button>
+    <button class="link" type="button" (click)="toggle()">
+      {{ mode() === 'login' ? 'Need an account? Register' : 'Have an account? Sign in' }}
+    </button>
+  </form>
+</main>

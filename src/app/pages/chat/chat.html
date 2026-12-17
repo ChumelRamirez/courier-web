@@ -1,0 +1,155 @@
+@let me = store.me();
+<div class="shell" [class.has-room]="!!roomId()">
+  <aside class="sidebar">
+    <header class="pane-header">
+      <div class="brand">
+        <img src="favicon.svg" alt="" width="28" height="28" />
+        <strong>Courier</strong>
+      </div>
+      <span class="status" [class]="store.status()" [title]="'Connection: ' + store.status()">
+        {{
+          store.status() === 'live'
+            ? 'Live'
+            : store.status() === 'connecting'
+              ? 'Connecting…'
+              : 'Offline'
+        }}
+      </span>
+      <button
+        class="icon-btn bell"
+        [class.bump]="bump()"
+        (click)="toggleNotifications()"
+        [attr.aria-expanded]="showNotifications()"
+        aria-label="Notifications"
+      >
+        🔔
+        @if (store.notificationCount() > 0) {
+          <span class="badge">{{
+            store.notificationCount() > 99 ? '99+' : store.notificationCount()
+          }}</span>
+        }
+      </button>
+    </header>
+
+    @if (showNotifications()) {
+      <section class="notifications card" aria-label="Notifications">
+        <h3>Notifications</h3>
+        @for (n of notifications(); track n.id) {
+          <button class="notification" [class.unread]="!n.read" (click)="openNotification(n)">
+            <span>{{ n.kind === 'NOTIFICATION_KIND_MENTION' ? '@' : '✉' }}</span>
+            <span class="grow">{{ n.preview }}</span>
+            <time class="muted small">{{ n.created_at | date: 'short' }}</time>
+          </button>
+        } @empty {
+          <p class="muted">Nothing yet.</p>
+        }
+      </section>
+    }
+
+    <div class="sidebar-body">
+      <input
+        class="search"
+        type="search"
+        placeholder="Find a room"
+        aria-label="Find a room"
+        [ngModel]="filter()"
+        (ngModelChange)="filter.set($event)"
+      />
+
+      <div class="section-title">
+        <span>Your rooms</span>
+        <button
+          class="icon-btn"
+          (click)="creating.set(!creating())"
+          aria-label="New room"
+          title="New room"
+        >
+          ＋
+        </button>
+      </div>
+
+      @if (creating()) {
+        <form class="new-room card" (ngSubmit)="create()" #nf="ngForm">
+          <input
+            name="name"
+            placeholder="Room name"
+            [(ngModel)]="newRoom.name"
+            required
+            maxlength="64"
+            autofocus
+          />
+          <input name="members" placeholder="Members: alice, bob" [(ngModel)]="newRoom.members" />
+          <label class="check">
+            <input type="checkbox" name="private" [(ngModel)]="newRoom.isPrivate" /> Private
+          </label>
+          <div class="row">
+            <button type="button" class="link" (click)="creating.set(false)">Cancel</button>
+            <button class="primary" type="submit" [disabled]="nf.invalid">Create</button>
+          </div>
+        </form>
+      }
+
+      <nav class="rooms" aria-label="Your rooms">
+        @for (r of myRooms(); track r.id) {
+          <a
+            class="room"
+            [routerLink]="['/rooms', r.id]"
+            [class.active]="r.id === roomId()"
+            [class.unread]="(store.unread()[r.id] ?? 0) > 0"
+          >
+            <span class="hash">{{ r.is_private ? '🔒' : '#' }}</span>
+            <span class="grow">{{ r.name }}</span>
+            @if (store.unread()[r.id]; as n) {
+              <span class="badge">{{ n }}</span>
+            }
+          </a>
+        } @empty {
+          <p class="muted small">No rooms yet. Create one or join a public room.</p>
+        }
+      </nav>
+
+      @if (publicRooms().length) {
+        <div class="section-title"><span>Public rooms</span></div>
+        <nav class="rooms" aria-label="Public rooms">
+          @for (r of publicRooms(); track r.id) {
+            <button class="room" (click)="join(r)" title="Join #{{ r.name }}">
+              <span class="hash">#</span>
+              <span class="grow">{{ r.name }}</span>
+              <span class="muted small">Join</span>
+            </button>
+          }
+        </nav>
+      }
+    </div>
+
+    <footer class="me">
+      <span class="avatar" aria-hidden="true">{{
+        (me?.display_name || me?.username || '?')[0].toUpperCase()
+      }}</span>
+      <span class="grow">
+        <strong>{{ me?.display_name || me?.username }}</strong>
+        <span class="muted small">&#64;{{ me?.username }}</span>
+      </span>
+      <button class="link" (click)="logout()">Sign out</button>
+    </footer>
+  </aside>
+
+  <main class="pane">
+    @if (error()) {
+      <div class="toast error" role="alert">
+        {{ error() }} <button class="link" (click)="error.set('')">Dismiss</button>
+      </div>
+    }
+    @if (roomId() && store.activeRoom()) {
+      <app-conversation [showBack]="true" />
+    } @else if (roomId()) {
+      <p class="muted center">Loading room…</p>
+    } @else {
+      <div class="empty">
+        <img src="favicon.svg" alt="" width="64" height="64" />
+        <h2>Welcome{{ me ? ', ' + (me.display_name || me.username) : '' }}</h2>
+        <p class="muted">Pick a room on the left, or create one to start chatting.</p>
+      </div>
+    }
+  </main>
+</div>
